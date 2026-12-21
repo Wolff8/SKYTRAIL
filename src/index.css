@@ -1,0 +1,570 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@layer base {
+  :root {
+    --accent: #10b981;
+    --accent-glow: rgba(16, 185, 129, 0.22);
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #050811;
+    color: #f1f5f9;
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  @media (min-width: 1024px) {
+    html,
+    body,
+    #root {
+      height: 100%;
+      overflow: hidden;
+    }
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.dynamic-aura {
+  background:
+    radial-gradient(ellipse 60% 55% at 34% 42%, var(--accent-glow) 0%, transparent 65%),
+    radial-gradient(circle at 86% 88%, rgba(15, 23, 42, 0.85) 0%, #050811 72%);
+  transition: background 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.radar-grid {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Smooth GPU-composited entrance when target changes */
+@keyframes floatIn {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.94);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+.animate-float-in {
+  animation: floatIn 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Gentle breathing hover on the focal emblem */
+@keyframes gentleHover {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.logo-float {
+  animation: gentleHover 4.8s ease-in-out infinite;
+}
+
+/* Route beam traveler using GPU transform */
+@keyframes travelBeam {
+  0% {
+    transform: translateX(-12%) translateY(-50%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(calc(100% + 12%)) translateY(-50%);
+    opacity: 0;
+  }
+}
+
+.route-beam-track {
+  position: relative;
+  overflow: hidden;
+}
+
+.route-beam-runner {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  animation: travelBeam 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.radar-sweep {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 300deg,
+    var(--accent-glow) 360deg
+  );
+  animation: spinSlow 11s linear infinite;
+}
+
+/* Slim custom scrollbar */
+.sky-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.sky-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sky-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 9999px;
+}
+
+.sky-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.36);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Dark Leaflet overrides (guard against Tailwind preflight max-width: 100%) */
+.leaflet-container {
+  background: #070b14 !important;
+  font-family: var(--font-sans) !important;
+  z-index: 1;
+}
+
+.leaflet-container img.leaflet-tile,
+.leaflet-container .leaflet-tile-pane img {
+  max-width: none !important;
+  max-height: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.leaflet-osm-dark .leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(180deg) brightness(0.92) contrast(0.92) saturate(0.75);
+}
+
+.leaflet-control-zoom a {
+  background: rgba(11, 17, 32, 0.92) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background: rgba(30, 41, 59, 0.95) !important;
+  color: #ffffff !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(5, 8, 17, 0.78) !important;
+  color: #64748b !important;
+  font-size: 9px !important;
+}
+
+.leaflet-control-attribution a {
+  color: #94a3b8 !important;
+}
+
+.sky-tooltip {
+  background: rgba(11, 17, 32, 0.94) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #f8fafc !important;
+  border-radius: 8px !important;
+  padding: 5px 9px !important;
+  font-family: var(--font-mono) !important;
+  font-size: 11px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+
+.sky-tooltip::before {
+  display: none !important;
+}
+
+/* Fullscreen board OLED pixel-refresh sweep line & countdown bar */
+@keyframes pixelSweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(100vh);
+    opacity: 0;
+  }
+}
+
+.pixel-refresh-sweep {
+  animation: pixelSweep 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes subtlePixelMatrix {
+  0% {
+    opacity: 0.08;
+  }
+  50% {
+    opacity: 0.14;
+  }
+  100% {
+    opacity: 0.08;
+  }
+}
+
+.board-pixel-grid {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 4px 4px;
+  animation: subtlePixelMatrix 6s ease-in-out infinite;
+}
+
+@keyframes countdownFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.countdown-progress {
+  transform-origin: left center;
+  animation-name: countdownFill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+/* Unique artistic LED-style breathing, beacon & glow animations for unboxed vector logos */
+@keyframes ledBreatheAir {
+  0%, 100% {
+    filter: brightness(1) saturate(1.05) drop-shadow(0 0 10px var(--accent-glow));
+  }
+  50% {
+    filter: brightness(1.18) saturate(1.22) drop-shadow(0 0 22px var(--accent));
+  }
+}
+
+@keyframes ledStrobeAir {
+  0%, 72%, 78%, 100% {
+    filter: brightness(1) drop-shadow(0 0 8px var(--accent-glow));
+  }
+  75% {
+    filter: brightness(1.38) saturate(1.3) drop-shadow(0 0 26px #ffffff) drop-shadow(0 0 18px var(--accent));
+  }
+  81% {
+    filter: brightness(1.25) drop-shadow(0 0 20px var(--accent));
+  }
+}
+
+@keyframes ledBreatheMil {
+  0%, 100% {
+    filter: brightness(0.95) drop-shadow(0 0 8px rgba(245, 158, 11, 0.35));
+  }
+  18% {
+    filter: brightness(1.28) saturate(1.25) drop-shadow(0 0 24px rgba(251, 191, 36, 0.72));
+  }
+  30% {
+    filter: brightness(1) drop-shadow(0 0 10px rgba(96, 165, 250, 0.35));
+  }
+  42% {
+    filter: brightness(1.24) saturate(1.2) drop-shadow(0 0 22px rgba(96, 165, 250, 0.65));
+  }
+  60% {
+    filter: brightness(0.95) drop-shadow(0 0 8px rgba(245, 158, 11, 0.25));
+  }
+}
+
+@keyframes ledBreatheGlid {
+  0%, 100% {
+    filter: brightness(0.98) drop-shadow(0 0 10px rgba(52, 211, 153, 0.35));
+    transform: rotate(-1.5deg) scale(0.98);
+  }
+  50% {
+    filter: brightness(1.22) saturate(1.25) drop-shadow(0 0 26px rgba(16, 185, 129, 0.78));
+    transform: rotate(1.5deg) scale(1.03);
+  }
+}
+
+@keyframes ledBreatheRail {
+  0%, 100% {
+    filter: brightness(1) drop-shadow(0 0 10px rgba(34, 211, 238, 0.35));
+  }
+  40% {
+    filter: brightness(1.22) saturate(1.2) drop-shadow(0 0 24px rgba(6, 182, 212, 0.8));
+  }
+  46% {
+    filter: brightness(1.36) drop-shadow(0 0 28px rgba(250, 204, 21, 0.7));
+  }
+  52% {
+    filter: brightness(1.12) drop-shadow(0 0 16px rgba(34, 211, 238, 0.5));
+  }
+}
+
+@keyframes ledBreatheBus {
+  0%, 100% {
+    filter: brightness(0.96) drop-shadow(0 0 9px rgba(20, 184, 166, 0.35));
+  }
+  50% {
+    filter: brightness(1.24) saturate(1.28) drop-shadow(0 0 24px rgba(115, 215, 0, 0.65));
+  }
+}
+
+@keyframes ledBreatheFire {
+  0%, 100% {
+    filter: brightness(1.16) saturate(1.25) drop-shadow(0 0 22px rgba(239, 68, 68, 0.85));
+  }
+  24% {
+    filter: brightness(1.3) saturate(1.35) drop-shadow(0 0 28px rgba(239, 68, 68, 0.95));
+  }
+  48% {
+    filter: brightness(1.04) drop-shadow(0 0 10px rgba(239, 68, 68, 0.35));
+  }
+  72% {
+    filter: brightness(1.3) saturate(1.35) drop-shadow(0 0 28px rgba(56, 189, 248, 0.92));
+  }
+}
+
+@keyframes ledBeaconInt {
+  0%, 100% {
+    filter: brightness(1.05) drop-shadow(0 0 12px rgba(255, 59, 92, 0.45));
+    transform: scale(0.98);
+  }
+  16% {
+    filter: brightness(1.42) saturate(1.35) drop-shadow(0 0 30px rgba(255, 59, 92, 0.95)) drop-shadow(0 0 14px rgba(253, 224, 71, 0.85));
+    transform: scale(1.05);
+  }
+  32% {
+    filter: brightness(1) drop-shadow(0 0 10px rgba(255, 59, 92, 0.38));
+    transform: scale(0.99);
+  }
+  48% {
+    filter: brightness(1.34) saturate(1.3) drop-shadow(0 0 26px rgba(244, 63, 94, 0.9));
+    transform: scale(1.03);
+  }
+}
+
+@keyframes ledBreatheSat {
+  0%, 100% {
+    filter: brightness(1) drop-shadow(0 0 12px rgba(167, 139, 250, 0.4));
+    transform: scale(0.99);
+  }
+  50% {
+    filter: brightness(1.26) saturate(1.25) drop-shadow(0 0 28px rgba(56, 189, 248, 0.8)) drop-shadow(0 0 18px rgba(167, 139, 250, 0.7));
+    transform: scale(1.03);
+  }
+}
+
+@keyframes ledPrismEgg {
+  0%, 100% {
+    filter: brightness(1.18) saturate(1.35) drop-shadow(0 0 22px rgba(232, 121, 249, 0.85)) hue-rotate(0deg);
+  }
+  33% {
+    filter: brightness(1.3) saturate(1.45) drop-shadow(0 0 26px rgba(56, 189, 248, 0.9)) hue-rotate(24deg);
+  }
+  66% {
+    filter: brightness(1.28) saturate(1.4) drop-shadow(0 0 24px rgba(250, 204, 21, 0.85)) hue-rotate(-24deg);
+  }
+}
+
+@keyframes ledGoldShimmer {
+  0%, 100% {
+    filter: brightness(1) saturate(1.1) drop-shadow(0 0 10px rgba(250, 204, 21, 0.35));
+  }
+  50% {
+    filter: brightness(1.26) saturate(1.35) drop-shadow(0 0 26px rgba(250, 204, 21, 0.82));
+  }
+}
+
+@keyframes ledNeonPink {
+  0%, 100% {
+    filter: brightness(1) saturate(1.15) drop-shadow(0 0 10px rgba(236, 72, 153, 0.45));
+  }
+  50% {
+    filter: brightness(1.28) saturate(1.38) drop-shadow(0 0 28px rgba(236, 72, 153, 0.92)) drop-shadow(0 0 16px rgba(129, 140, 248, 0.75));
+  }
+}
+
+@keyframes ledCrimsonPulse {
+  0%, 100% {
+    filter: brightness(1) drop-shadow(0 0 10px rgba(239, 68, 68, 0.4));
+  }
+  50% {
+    filter: brightness(1.26) saturate(1.28) drop-shadow(0 0 26px rgba(244, 63, 94, 0.88));
+  }
+}
+
+.led-breathe-air {
+  animation: ledBreatheAir 3.4s ease-in-out infinite;
+  will-change: filter;
+}
+
+.led-strobe-air {
+  animation: ledStrobeAir 2.9s ease-in-out infinite;
+  will-change: filter;
+}
+
+.led-breathe-mil {
+  animation: ledBreatheMil 2.4s ease-in-out infinite;
+  will-change: filter;
+}
+
+.led-breathe-glid {
+  animation: ledBreatheGlid 4.6s ease-in-out infinite;
+  will-change: filter, transform;
+}
+
+.led-breathe-rail {
+  animation: ledBreatheRail 3.1s ease-in-out infinite;
+  will-change: filter;
+}
+
+.led-breathe-bus {
+  animation: ledBreatheBus 2.8s ease-in-out infinite;
+  will-change: filter;
+}
+
+.led-breathe-fire {
+  animation: ledBreatheFire 1.35s ease-in-out infinite;
+  will-change: filter;
+}
+
+.led-beacon-int {
+  animation: ledBeaconInt 1.5s ease-in-out infinite;
+  will-change: filter, transform;
+}
+
+.led-breathe-sat {
+  animation: ledBreatheSat 3.8s ease-in-out infinite;
+  will-change: filter, transform;
+}
+
+.led-prism-egg {
+  animation: ledPrismEgg 3.2s linear infinite;
+  will-change: filter;
+}
+
+.led-gold-shimmer {
+  animation: ledGoldShimmer 2.7s ease-in-out infinite;
+  will-change: filter;
+}
+
+.led-neon-pink {
+  animation: ledNeonPink 2.3s ease-in-out infinite;
+  will-change: filter;
+}
+
+.led-crimson-pulse {
+  animation: ledCrimsonPulse 2.5s ease-in-out infinite;
+  will-change: filter;
+}
+
+/* Compact phone landscape optimization for maximum screen utilization */
+@media (orientation: landscape) and (max-height: 540px) {
+  .landscape-compact-header > div:first-child {
+    height: 2.5rem;
+    padding-top: 0.125rem;
+    padding-bottom: 0.125rem;
+  }
+  .landscape-compact-nav {
+    padding-bottom: 0.35rem;
+    padding-top: 0.125rem;
+  }
+  .landscape-tight-stage {
+    padding: 0.5rem 0.75rem !important;
+    gap: 0.5rem !important;
+  }
+  .landscape-tight-logo {
+    width: 6.5rem !important;
+    height: 3.5rem !important;
+    margin-bottom: 0.25rem !important;
+  }
+  .landscape-tight-title {
+    font-size: 1.25rem !important;
+    line-height: 1.15 !important;
+  }
+  .landscape-tight-silhouette {
+    max-width: 240px !important;
+    margin-top: 0.25rem !important;
+  }
+  .landscape-tight-route {
+    padding: 0.45rem 0.75rem !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-in,
+  .logo-float,
+  .route-beam-runner,
+  .radar-sweep,
+  .pixel-refresh-sweep,
+  .board-pixel-grid,
+  .countdown-progress,
+  .led-breathe-air,
+  .led-strobe-air,
+  .led-breathe-mil,
+  .led-breathe-glid,
+  .led-breathe-rail,
+  .led-breathe-bus,
+  .led-breathe-fire,
+  .led-beacon-int,
+  .led-breathe-sat,
+  .led-prism-egg,
+  .led-gold-shimmer,
+  .led-neon-pink,
+  .led-crimson-pulse {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>SKYRAIL LIVE — Adaptive Flight, Rail & ISS Board</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@400;600;700&display=swap');
+
+    :root {
+      --accent: #10b981;
+      --accent-glow: rgba(16, 185, 129, 0.28);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background-color: #030712;
+      color: #f8fafc;
+      overflow: hidden;
+      height: 100dvh;
+      width: 100vw;
+    }
+
+    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+
+    /* Dynamic background aura that shifts color based on operator */
+    #dynamic-bg {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 28% 35%, var(--accent-glow) 0%, transparent 55%),
+        radial-gradient(circle at 80% 80%, rgba(15, 23, 42, 0.9) 0%, #030712 70%);
+      transition: background 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .glass {
+      background: rgba(10, 15, 28, 0.68);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background 0.2s ease;
+    }
+    .glass-card:active { transform: scale(0.97); }
+
+    /* Smooth Floating Entrance Animation */
+    @keyframes floatIn {
+      0% { opacity: 0; transform: translateY(26px) scale(0.92); filter: blur(8px); }
+      100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0px); }
+    }
+    .animate-float-in {
+      animation: floatIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Gentle Hovering Motion for Hero Logo */
+    @keyframes gentleHover {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .logo-float {
+      animation: gentleHover 4.5s ease-in-out infinite;
+    }
+
+    /* Animated Route Pulse */
+    @keyframes travelDot {
+      0% { left: 0%; opacity: 0; }
+      15% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { left: 100%; opacity: 0; }
+    }
+    .route-dot {
+      animation: travelDot 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    /* Subtle Radar Grid */
+    .radar-pattern {
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 44px 44px;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
+
+    /* Dark theme leaflet map */
+    .leaflet-container { background: #050a14 !important; }
+  </style>
+</head>
+<body class="flex flex-col select-none">
+
+  <!-- DYNAMIC AMBIENT GLOW -->
+  <div id="dynamic-bg"></div>
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="relative z-30 glass px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shrink-0">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div id="live-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_12px_#34d399] animate-pulse shrink-0"></div>
+      <div class="truncate">
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-wider uppercase leading-none">
+            SKYRAIL <span class="text-emerald-400">LIVE</span>
+          </h1>
+          <span id="device-badge" class="hidden md:inline-block px-1.5 py-0.5 text-[9px] font-mono-tech rounded bg-white/10 text-slate-300">AUTO</span>
+        </div>
+        <p id="status-bar-text" class="text-[10px] text-slate-400 font-mono-tech truncate mt-0.5">
+          Murska Sobota • 80 km • API ONLINE
+        </p>
+      </div>
+    </div>
+
+    <!-- MODE SWITCHER (Scrollable on narrow phones) -->
+    <div class="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-white/10 overflow-x-auto max-w-[52vw] sm:max-w-none shrink-0">
+      <button onclick="setMode('MIX')" id="tab-MIX" class="mode-tab px-2.5 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap">MIX</button>
+      <button onclick="setMode('AIR')" id="tab-AIR" class="mode-tab px-2.5 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap">LETALA</button>
+      <button onclick="setMode('MIL')" id="tab-MIL" class="mode-tab px-2.5 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap">VOJSKA</button>
+      <button onclick="setMode('RAIL')" id="tab-RAIL" class="mode-tab px-2.5 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap">IJPP</button>
+      <button onclick="setMode('SAT')" id="tab-SAT" class="mode-tab px-2.5 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap">ISS</button>
+    </div>
+
+    <!-- ACTION BUTTONS -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button onclick="openSetup()" class="glass-card hover:bg-white/10 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+        <span>🗺️</span> <span class="hidden sm:inline">Radar & Filtri</span>
+      </button>
+      <button onclick="toggleFullscreen()" class="glass-card hover:bg-white/10 px-2.5 py-1.5 rounded-xl text-xs font-semibold" title="Celozaslonsko">
+        ⛶
+      </button>
+    </div>
+  </header>
+
+  <!-- ADAPTIVE MAIN LAYOUT (Mobile / Tablet / Desktop) -->
+  <main class="relative z-10 flex-1 flex flex-col lg:flex-row overflow-hidden radar-pattern">
+
+    <!-- HERO SECTION (LOGO + IDENTITY + ROUTE) -->
+    <section class="flex-1 flex flex-col justify-between p-4 sm:p-6 lg:p-10 min-h-0 relative">
+      <!-- Top Badges -->
+      <div class="flex items-start justify-between gap-2 z-10">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span id="badge-type" class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border border-white/20 bg-white/10">
+            ISKANJE...
+          </span>
+          <span id="badge-src" class="px-2.5 py-1 rounded-full text-[10px] font-mono-tech bg-black/50 text-emerald-300 border border-emerald-500/30">
+            airplanes.live
+          </span>
+        </div>
+        <div class="text-right font-mono-tech shrink-0">
+          <div class="text-[9px] text-slate-400 uppercase tracking-widest">RAZDALJA</div>
+          <div id="hero-dist" class="text-2xl sm:text-3xl lg:text-4xl font-extrabold leading-none text-white">
+            -- <span class="text-xs sm:text-sm font-normal text-slate-400">km</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- GIANT FLOATING LOGO & NAME -->
+      <div id="hero-stage" class="my-auto flex flex-col items-center justify-center text-center py-2 sm:py-4 animate-float-in">
+        <div id="hero-logo" class="logo-float w-32 h-32 sm:w-44 sm:h-44 lg:w-56 lg:h-56 flex items-center justify-center mb-3 sm:mb-4 drop-shadow-[0_0_45px_var(--accent-glow)]">
+          <!-- Injected SVG -->
+        </div>
+        <h2 id="hero-operator" class="text-2xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-tight max-w-2xl">
+          Nalaganje prometa...
+        </h2>
+        <div class="flex items-center justify-center gap-2.5 mt-1.5 font-mono-tech">
+          <span id="hero-callsign" class="text-base sm:text-xl font-bold" style="color: var(--accent)">---</span>
+          <span class="text-slate-600">•</span>
+          <span id="hero-reg" class="px-2 py-0.5 rounded-md bg-white/10 border border-white/10 text-sm sm:text-lg text-slate-200">---</span>
+        </div>
+        <p id="hero-model" class="text-xs sm:text-base text-slate-400 mt-1 font-medium">
+          Povezujem na brezplačne vire brez omejitev
+        </p>
+      </div>
+
+      <!-- ANIMATED ROUTE / PROGRESS BAR -->
+      <div class="glass rounded-2xl px-4 py-3 flex items-center justify-between gap-3 sm:gap-5 z-10">
+        <div class="min-w-0">
+          <div id="lbl-from" class="text-[9px] font-mono-tech text-slate-400 uppercase tracking-widest">OD / POSTAJA</div>
+          <div id="val-from" class="text-sm sm:text-lg font-bold font-mono-tech text-white truncate">--</div>
+        </div>
+        <div class="flex-1 flex flex-col items-center gap-1 px-1">
+          <div class="w-full h-[2px] bg-white/15 relative rounded-full overflow-hidden">
+            <div class="route-dot absolute top-1/2 -translate-y-1/2 w-6 h-1.5 rounded-full" style="background: var(--accent); box-shadow: 0 0 12px var(--accent);"></div>
+          </div>
+          <span id="val-mid" class="text-[10px] font-mono-tech text-slate-300">SMER --°</span>
+        </div>
+        <div class="text-right min-w-0">
+          <div id="lbl-to" class="text-[9px] font-mono-tech text-slate-400 uppercase tracking-widest">DO / CILJ</div>
+          <div id="val-to" class="text-sm sm:text-lg font-bold font-mono-tech text-white truncate">--</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TELEMETRY & LIVE FEED SIDEBAR (Bottom on phone, Right on tablet/desktop) -->
+    <aside class="w-full lg:w-[390px] xl:w-[440px] glass border-t lg:border-t-0 lg:border-l border-white/10 p-3.5 sm:p-5 flex flex-col justify-between shrink-0 z-20 max-h-[46dvh] lg:max-h-full">
+
+      <!-- METRIC GRID (100% Metric) -->
+      <div class="grid grid-cols-4 lg:grid-cols-2 gap-2 sm:gap-3 shrink-0">
+        <div class="glass-card rounded-xl sm:rounded-2xl p-2.5 sm:p-4">
+          <div id="lbl-m1" class="text-[9px] sm:text-[10px] font-mono-tech text-slate-400 uppercase">VIŠINA</div>
+          <div id="val-m1" class="text-sm sm:text-2xl lg:text-3xl font-extrabold font-mono-tech text-white mt-0.5">--</div>
+        </div>
+        <div class="glass-card rounded-xl sm:rounded-2xl p-2.5 sm:p-4">
+          <div id="lbl-m2" class="text-[9px] sm:text-[10px] font-mono-tech text-slate-400 uppercase">HITROST</div>
+          <div id="val-m2" class="text-sm sm:text-2xl lg:text-3xl font-extrabold font-mono-tech mt-0.5" style="color: var(--accent)">--</div>
+        </div>
+        <div class="glass-card rounded-xl sm:rounded-2xl p-2.5 sm:p-4">
+          <div id="lbl-m3" class="text-[9px] sm:text-[10px] font-mono-tech text-slate-400 uppercase">VERT. HITR.</div>
+          <div id="val-m3" class="text-sm sm:text-2xl lg:text-3xl font-extrabold font-mono-tech text-sky-400 mt-0.5">--</div>
+        </div>
+        <div class="glass-card rounded-xl sm:rounded-2xl p-2.5 sm:p-4">
+          <div id="lbl-m4" class="text-[9px] sm:text-[10px] font-mono-tech text-slate-400 uppercase">SMER</div>
+          <div id="val-m4" class="text-sm sm:text-2xl lg:text-3xl font-extrabold font-mono-tech text-amber-300 mt-0.5">--</div>
+        </div>
+      </div>
+
+      <!-- NEARBY LIST -->
+      <div class="mt-3 flex-1 flex flex-col min-h-0">
+        <div class="flex items-center justify-between mb-1.5 px-1">
+          <span class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">
+            V dosegu (<span id="list-count">0</span>)
+          </span>
+          <div class="flex items-center gap-3">
+            <button onclick="prevItem()" class="text-xs text-slate-400 hover:text-white font-mono-tech">◀</button>
+            <button onclick="nextItem()" class="text-xs text-emerald-400 hover:text-emerald-300 font-mono-tech">Naslednji ▶</button>
+          </div>
+        </div>
+        <div id="feed-list" class="space-y-1.5 overflow-y-auto flex-1 pr-1"></div>
+      </div>
+
+      <!-- BOTTOM CONTROLS -->
+      <div class="mt-2.5 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" id="chk-auto" checked class="accent-emerald-400 w-3.5 h-3.5">
+          <span>Auto preklop (7s)</span>
+        </label>
+        <div class="flex items-center gap-2 font-mono-tech">
+          <button onclick="fetchAllData()" class="hover:text-white transition" title="Osveži zdaj">⟳</button>
+          <span id="live-clock">00:00:00</span>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- SETUP MODAL: REAL LEAFLET MAP + RADIUS + FILTERS -->
+  <div id="setup-modal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden items-center justify-center p-3 sm:p-6">
+    <div class="glass w-full max-w-2xl rounded-3xl p-4 sm:p-6 border border-white/15 shadow-2xl max-h-[94dvh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 class="text-lg sm:text-xl font-bold">Lokacija, Radij in Online Viri</h3>
+          <p class="text-xs text-slate-400">Klikni na zemljevid za izbiro tvoje točke</p>
+        </div>
+        <button onclick="closeSetup()" class="text-slate-400 hover:text-white text-2xl leading-none px-2">&times;</button>
+      </div>
+
+      <!-- REAL INTERACTIVE MAP -->
+      <div id="map" class="w-full h-56 sm:h-64 rounded-2xl overflow-hidden border border-white/15 mb-4"></div>
+
+      <!-- RADIUS SLIDER -->
+      <div class="mb-4">
+        <div class="flex justify-between text-xs sm:text-sm mb-1.5">
+          <span class="font-semibold">Radij zaznavanja</span>
+          <span id="lbl-radius" class="font-mono-tech font-bold text-emerald-400">80 km</span>
+        </div>
+        <input type="range" id="radius-range" min="15" max="250" step="5" value="80" oninput="onRadiusChange(this.value)" class="w-full accent-emerald-400">
+      </div>
+
+      <!-- SOURCES & QUICK PRESETS -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+        <div class="bg-black/40 p-3 rounded-2xl border border-white/10">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Hitre lokacije</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="jumpLocation(46.6625, 16.1664, 'Murska Sobota')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-emerald-500 hover:text-black text-xs font-semibold transition">Murska Sobota</button>
+            <button onclick="jumpLocation(46.0569, 14.5058, 'Ljubljana')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-emerald-500 hover:text-black text-xs font-semibold transition">Ljubljana</button>
+            <button onclick="jumpLocation(48.1351, 11.5820, 'München')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-emerald-500 hover:text-black text-xs font-semibold transition">München</button>
+            <button onclick="jumpLocation(47.4979, 19.0402, 'Budimpešta')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-emerald-500 hover:text-black text-xs font-semibold transition">Budimpešta</button>
+          </div>
+        </div>
+        <div class="bg-black/40 p-3 rounded-2xl border border-white/10">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Vključeni brezplačni viri</div>
+          <ul class="text-xs text-slate-300 space-y-1 font-mono-tech">
+            <li>✅ airplanes.live (ADS-B + Vojska)</li>
+            <li>✅ wheretheiss.at (ISS orbita)</li>
+            <li>✅ IJPP / SŽ (Murska Sobota feed)</li>
+          </ul>
+        </div>
+      </div>
+
+      <button onclick="saveAndCloseSetup()" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm tracking-wide transition">
+        Uporabi nastavitve in osveži
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURATION & STATE
+    // =========================================================================
+    const state = {
+      lat: 46.6625,
+      lon: 16.1664,
+      city: 'Murska Sobota',
+      radiusKm: 80,
+      mode: 'MIX',
+      index: 0,
+      items: [],
+      map: null,
+      marker: null,
+      circle: null
+    };
+
+    // =========================================================================
+    // UNIQUE CUSTOM VECTOR LOGOS (Civil, Military, NATO, Private, IJPP, ISS)
+    // =========================================================================
+    const LOGOS = {
+      LUFTWAFFE: {
+        color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.30)',
+        svg: `<svg viewBox="0 0 200 200" class="w-full h-full"><defs><linearGradient id="lw" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#94a3b8"/></linearGradient></defs><path d="M100 10 C112 52 148 88 190 100 C148 112 112 148 100 190 C88 148 52 112 10 100 C52 88 88 52 100 10Z" fill="#090d16" stroke="url(#lw)" stroke-width="11"/><path d="M100 34 C109 64 136 91 166 100 C136 109 109 136 100 166 C91 136 64 109 34 100 C64 91 91 64 100 34Z" fill="#020617" stroke="#f59e0b" stroke-width="3"/></svg>`
+      },
+      NATO: {
+        color: '#3b82f6', glow: 'rgba(59, 130, 246, 0.35)',
+        svg: `<svg viewBox="0 0 200 200" class="w-full h-full"><rect width="200" height="200" rx="44" fill="#003f87"/><circle cx="100" cy="100" r="62" fill="none" stroke="#ffffff" stroke-width="6"/><polygon points="100,16 116,84 184,100 116,116 100,184 84,116 16,100 84,84" fill="#ffffff"/></svg>`
+      },
+      MILITARY: {
+        color: '#eab308', glow: 'rgba(234, 179, 8, 0.30)',
+        svg: `<svg viewBox="0 0 200 200" class="w-full h-full"><polygon points="100,12 178,52 162,146 100,188 38,146 22,52" fill="#1e293b" stroke="#eab308" stroke-width="8"/><polygon points="100,48 114,88 156,88 122,112 134,152 100,128 66,152 78,112 44,88 86,88" fill="#eab308"/></svg>`
+      },
+      WIZZ: {
+        color: '#ec4899', glow: 'rgba(236, 72, 153, 0.35)',
+        svg: `<svg viewBox="0 0 200 200" class="w-full h-full"><rect width="200" height="200" rx="44" fill="#c6007e"/><text x="100" y="122" text-anchor="middle" fill="#fff" font-family="Space Grotesk" font-weight="800" font-size="66">WIZZ</text></svg>`
+      },
+      RYANAIR: {
+        color: '#facc15', glow: 'rgba(250, 204, 21, 0.28)',
+        svg: `<svg viewBox="0 0 200 200" class="w-full h-full"><rect width="200" height="200" rx="44" fill="#073590"/><text x="100" y="114" text-anchor="middle" fill="#facc15" font-family="Space Grotesk" font-weight="800" font-size="38">RYANAIR</text></svg>`
+      },
+      LUFTHANSA: {
+        color: '#60a5fa', glow: 'rgba(96, 165, 250, 0.30)',
+        svg: `<svg viewBox="0 0 200 200" class="w-full h-full"><circle cx="100" cy="100" r="88" fill="#05164d" stroke="#facc15" stroke-width="7"/><path d="M40 112 L106 86 L158 96 L120 110 L76 130 Z" fill="#facc15"/></svg>`
+      },
+      PRIVATE: {
+        color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.30)',
+        svg: `<svg viewBox="0 0 200 200" class="w-full h-full"><circle cx="100" cy="100" r="88" fill="#0f172a" stroke="#38bdf8" stroke-width="7"/><path d="M100 36 L114 90 L166 106 L166 118 L114 110 L114 142 L134 156 L134 166 L100 156 L66 166 L66 156 L86 142 L86 110 L34 118 L34 106 L86 90 Z" fill="#38bdf8"/></svg>`
+      },
+      AIR_DEFAULT: {
+        color: '#10b981', glow: 'rgba(16, 185, 129, 0.30)',
+        svg: `<svg viewBox="0 0 200 200" class="w-full h-full"><circle cx="100" cy="100" r="88" fill="#064e3b" stroke="#34d399" stroke-width="7"/><path d="M100 38 L115 92 L168 108 L168 122 L115 112 L115 144 L132 158 L132 168 L100 158 L68 168 L68 158 L85 144 L85 112 L32 122 L32 108 L85 92 Z" fill="#ecfdf5"/></svg>`
+      },
+      IJPP: {
+        color: '#06b6d4', glow: 'rgba(6, 182, 212, 0.32)',
+        svg: `<svg viewBox="0 0 200 200" class="w-full h-full"><rect width="200" height="200" rx="44" fill="#083344" stroke="#22d3ee" stroke-width="7"/><text x="100" y="114" text-anchor="middle" fill="#ffffff" font-family="Space Grotesk" font-weight="800" font-size="60">IJPP</text><rect x="40" y="134" width="120" height="10" rx="5" fill="#facc15"/></svg>`
+      },
+      ISS: {
+        color: '#a78bfa', glow: 'rgba(167, 139, 250, 0.35)',
+        svg: `<svg viewBox="0 0 200 200" class="w-full h-full"><circle cx="100" cy="100" r="88" fill="#1e1b4b" stroke="#a78bfa" stroke-width="7"/><rect x="26" y="90" width="148" height="20" rx="5" fill="#e2e8f0"/><rect x="44" y="42" width="22" height="116" rx="4" fill="#38bdf8"/><rect x="134" y="42" width="22" height="116" rx="4" fill="#38bdf8"/><rect x="86" y="68" width="28" height="64" rx="6" fill="#f8fafc"/></svg>`
+      }
+    };
+
+    // Match callsign/registration to custom logo
+    function resolveAirline(ac) {
+      const cs = (ac.flight || '').trim().toUpperCase();
+      const reg = (ac.r || '').toUpperCase();
+      const isMil = (ac.dbFlags && (ac.dbFlags & 1)) || cs.startsWith('GAF') || cs.startsWith('NATO') || cs.startsWith('RCH');
+
+      if (cs.startsWith('GAF') || reg.startsWith('54+') || reg.startsWith('30+')) return { name: 'Luftwaffe (DE)', ...LOGOS.LUFTWAFFE, isMil: true };
+      if (cs.startsWith('NATO') || reg.startsWith('LX-N')) return { name: 'NATO Force', ...LOGOS.NATO, isMil: true };
+      if (isMil) return { name: ac.ownOp || 'Vojaško letalo', ...LOGOS.MILITARY, isMil: true };
+      if (cs.startsWith('WZZ')) return { name: 'Wizz Air', ...LOGOS.WIZZ, isMil: false };
+      if (cs.startsWith('RYR')) return { name: 'Ryanair', ...LOGOS.RYANAIR, isMil: false };
+      if (cs.startsWith('DLH')) return { name: 'Lufthansa', ...LOGOS.LUFTHANSA, isMil: false };
+      if (!cs || cs === reg) return { name: ac.ownOp || 'Privatno letalo', ...LOGOS.PRIVATE, isMil: false };
+      return { name: ac.ownOp || cs.slice(0, 3) + ' Airlines', ...LOGOS.AIR_DEFAULT, isMil: false };
+    }
+
+    // Distance calculation (Haversine formula in km)
+    function distKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function degToCompass(deg) {
+      if (deg == null) return '--';
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      return `${Math.round(deg)}° ${dirs[Math.round(deg / 45) % 8]}`;
+    }
+
+    // =========================================================================
+    // LIVE DATA FETCHING (airplanes.live + wheretheiss.at + IJPP)
+    // =========================================================================
+    async function fetchAllData() {
+      const results = [];
+      const radiusNm = Math.min(250, Math.round(state.radiusKm / 1.852));
+
+      // 1. Live Flights (airplanes.live — free, no API key, includes military)
+      try {
+        const res = await fetch(`https://api.airplanes.live/v2/point/${state.lat}/${state.lon}/${radiusNm}`);
+        const json = await res.json();
+        if (json.ac && json.ac.length) {
+          json.ac.forEach(ac => {
+            if (!ac.lat || !ac.lon) return;
+            const info = resolveAirline(ac);
+            const d = distKm(state.lat, state.lon, ac.lat, ac.lon);
+            const altM = ac.alt_baro && ac.alt_baro !== 'ground' ? Math.round(ac.alt_baro * 0.3048) : 0;
+            const speedKmh = ac.gs ? Math.round(ac.gs * 1.852) : 0;
+            const vsMs = ac.baro_rate ? (ac.baro_rate * 0.00508).toFixed(1) : '0.0';
+            results.push({
+              category: info.isMil ? 'MIL' : 'AIR',
+              badge: info.isMil ? 'VOJAŠKO / NATO' : 'LETALSKI PROMET',
+              source: 'airplanes.live',
+              operator: info.name,
+              callsign: (ac.flight || ac.r || ac.hex || 'N/A').trim(),
+              reg: ac.r || ac.hex.toUpperCase(),
+              model: ac.desc || ac.t || 'Letalo',
+              dist: d,
+              m1Label: 'VIŠINA', m1Val: `${altM.toLocaleString('sl-SI')} m`,
+              m2Label: 'HITROST', m2Val: `${speedKmh} km/h`,
+              m3Label: 'VERT. HITR.', m3Val: `${vsMs >= 0 ? '+' : ''}${vsMs} m/s`,
+              m4Label: 'SMER / KURS', m4Val: degToCompass(ac.track),
+              from: ac.squawk ? `SQK ${ac.squawk}` : 'LIVE ADS-B',
+              to: `${d.toFixed(1)} km stran`,
+              mid: degToCompass(ac.track),
+              logo: info.svg,
+              color: info.color,
+              glow: info.glow
+            });
+          });
+        }
+      } catch (err) {
+        console.warn('airplanes.live CORS/offline, fallback aktiviran.');
+      }
+
+      // 2. Live ISS Satellite (wheretheiss.at — free, no key)
+      try {
+        const res = await fetch('https://api.wheretheiss.at/v1/satellites/25544');
+        const iss = await res.json();
+        const dIss = distKm(state.lat, state.lon, iss.latitude, iss.longitude);
+        results.push({
+          category: 'SAT',
+          badge: 'SATELIT / ORBITA',
+          source: 'wheretheiss.at',
+          operator: 'Mednarodna vesoljska postaja',
+          callsign: 'ISS (ZARYA)',
+          reg: 'NORAD 25544',
+          model: `${iss.latitude.toFixed(2)}°N, ${iss.longitude.toFixed(2)}°E`,
+          dist: dIss,
+          m1Label: 'VIŠINA', m1Val: `${Math.round(iss.altitude)} km`,
+          m2Label: 'HITROST', m2Val: `${Math.round(iss.velocity).toLocaleString('sl-SI')} km/h`,
+          m3Label: 'VIDNOST', m3Val: iss.visibility === 'daylight' ? 'DAN' : 'NOČ',
+          m4Label: 'ODDALJENOST', m4Val: `${Math.round(dIss).toLocaleString('sl-SI')} km`,
+          from: 'V ORBITI',
+          to: 'ZEMLJA',
+          mid: '27.600 km/h',
+          logo: LOGOS.ISS.svg,
+          color: LOGOS.ISS.color,
+          glow: LOGOS.ISS.glow
+        });
+      } catch (err) { }
+
+      // 3. IJPP / SŽ Feed (Murska Sobota) — pripravljen za tvoj GTFS-RT endpoint
+      results.push({
+        category: 'RAIL',
+        badge: 'IJPP • ŽELEZNICE / BUS',
+        source: 'IJPP LIVE',
+        operator: 'SŽ – IC 517 Mura',
+        callsign: 'IC 517',
+        reg: 'SŽ 310',
+        model: `Postaja ${state.city} • Tir 2`,
+        dist: 1.8,
+        m1Label: 'ZAMUDA', m1Val: '0 min',
+        m2Label: 'HITROST', m2Val: '110 km/h',
+        m3Label: 'POSTAJA', m3Val: 'MS',
+        m4Label: 'TIP', m4Val: 'IC VLAK',
+        from: 'HODOŠ',
+        to: 'LJUBLJANA',
+        mid: 'TOČNO',
+        logo: LOGOS.IJPP.svg,
+        color: LOGOS.IJPP.color,
+        glow: LOGOS.IJPP.glow
+      });
+
+      // Fallback demo military aircraft if no live planes are currently nearby
+      if (results.filter(r => r.category === 'AIR' || r.category === 'MIL').length === 0) {
+        results.unshift({
+          category: 'MIL', badge: 'VOJAŠKO LETALO (DEMO)', source: 'fallback',
+          operator: 'Luftwaffe (DE)', callsign: 'GAF842', reg: '54+18', model: 'Airbus A400M Atlas',
+          dist: 16.4, m1Label: 'VIŠINA', m1Val: '8.450 m', m2Label: 'HITROST', m2Val: '785 km/h',
+          m3Label: 'VERT. HITR.', m3Val: '+2.4 m/s', m4Label: 'SMER', m4Val: '128° SE',
+          from: 'ETSI', to: 'LROP', mid: '128° SE',
+          logo: LOGOS.LUFTWAFFE.svg, color: LOGOS.LUFTWAFFE.color, glow: LOGOS.LUFTWAFFE.glow
+        });
+      }
+
+      results.sort((a, b) => a.dist - b.dist);
+      state.items = results;
+      render();
+    }
+
+    // =========================================================================
+    // RENDER & UI TRANSITIONS
+    // =========================================================================
+    function getFilteredItems() {
+      if (state.mode === 'MIX') return state.items;
+      return state.items.filter(i => i.category === state.mode || (state.mode === 'AIR' && i.category === 'MIL'));
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      state.index = 0;
+      document.querySelectorAll('.mode-tab').forEach(el => {
+        el.className = 'mode-tab px-2.5 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap text-slate-400 hover:text-white';
+      });
+      document.getElementById('tab-' + mode).className = 'mode-tab px-2.5 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap bg-emerald-500 text-slate-950 shadow-[0_0_12px_rgba(16,185,129,0.5)]';
+      render();
+    }
+
+    function render() {
+      const list = getFilteredItems();
+      document.getElementById('list-count').textContent = list.length;
+      if (!list.length) return;
+      if (state.index >= list.length) state.index = 0;
+      const item = list[state.index];
+
+      // Shift global dynamic glow color
+      document.documentElement.style.setProperty('--accent', item.color);
+      document.documentElement.style.setProperty('--accent-glow', item.glow);
+
+      // Trigger smooth floating transition
+      const stage = document.getElementById('hero-stage');
+      stage.classList.remove('animate-float-in');
+      void stage.offsetWidth;
+      stage.classList.add('animate-float-in');
+
+      document.getElementById('badge-type').textContent = item.badge;
+      document.getElementById('badge-src').textContent = item.source;
+      document.getElementById('hero-dist').innerHTML = `${item.dist.toFixed(1)} <span class="text-xs sm:text-sm font-normal text-slate-400">km</span>`;
+      document.getElementById('hero-logo').innerHTML = item.logo;
+      document.getElementById('hero-operator').textContent = item.operator;
+      document.getElementById('hero-callsign').textContent = item.callsign;
+      document.getElementById('hero-reg').textContent = item.reg;
+      document.getElementById('hero-model').textContent = item.model;
+
+      document.getElementById('val-from').textContent = item.from;
+      document.getElementById('val-to').textContent = item.to;
+      document.getElementById('val-mid').textContent = item.mid;
+
+      document.getElementById('lbl-m1').textContent = item.m1Label;
+      document.getElementById('val-m1').textContent = item.m1Val;
+      document.getElementById('lbl-m2').textContent = item.m2Label;
+      document.getElementById('val-m2').textContent = item.m2Val;
+      document.getElementById('lbl-m3').textContent = item.m3Label;
+      document.getElementById('val-m3').textContent = item.m3Val;
+      document.getElementById('lbl-m4').textContent = item.m4Label;
+      document.getElementById('val-m4').textContent = item.m4Val;
+
+      document.getElementById('feed-list').innerHTML = list.map((d, idx) => `
+        <button onclick="selectIdx(${idx})" class="w-full text-left px-3 py-2 rounded-xl border transition flex items-center justify-between ${idx === state.index ? 'bg-white/15 border-white/30 text-white' : 'bg-black/30 border-white/5 text-slate-300 hover:bg-white/10'}">
+          <div class="truncate pr-2">
+            <div class="text-xs font-bold truncate">${d.operator} <span class="font-mono-tech text-[10px]" style="color:${d.color}">${d.callsign}</span></div>
+            <div class="text-[10px] text-slate-400 truncate">${d.reg} • ${d.m2Val}</div>
+          </div>
+          <div class="text-xs font-mono-tech font-bold shrink-0">${d.dist.toFixed(1)} km</div>
+        </button>
+      `).join('');
+    }
+
+    function selectIdx(i) { state.index = i; render(); }
+    function nextItem() { const len = getFilteredItems().length; if (len) { state.index = (state.index + 1) % len; render(); } }
+    function prevItem() { const len = getFilteredItems().length; if (len) { state.index = (state.index - 1 + len) % len; render(); } }
+
+    // =========================================================================
+    // LEAFLET MAP SETUP
+    // =========================================================================
+    function openSetup() {
+      const m = document.getElementById('setup-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      setTimeout(() => {
+        if (!state.map) {
+          state.map = L.map('map').setView([state.lat, state.lon], 8);
+          L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 18 }).addTo(state.map);
+          state.marker = L.marker([state.lat, state.lon]).addTo(state.map);
+          state.circle = L.circle([state.lat, state.lon], { radius: state.radiusKm * 1000, color: '#10b981', fillOpacity: 0.12 }).addTo(state.map);
+          state.map.on('click', e => jumpLocation(e.latlng.lat, e.latlng.lng, 'Izbrana točka'));
+        } else {
+          state.map.invalidateSize();
+        }
+      }, 100);
+    }
+
+    function closeSetup() {
+      document.getElementById('setup-modal').classList.add('hidden');
+      document.getElementById('setup-modal').classList.remove('flex');
+    }
+
+    function jumpLocation(lat, lon, name) {
+      state.lat = lat; state.lon = lon; state.city = name;
+      if (state.map) {
+        state.map.setView([lat, lon]);
+        state.marker.setLatLng([lat, lon]);
+        state.circle.setLatLng([lat, lon]);
+      }
+      document.getElementById('status-bar-text').textContent = `${name} • ${state.radiusKm} km • API ONLINE`;
+    }
+
+    function onRadiusChange(val) {
+      state.radiusKm = parseInt(val);
+      document.getElementById('lbl-radius').textContent = `${val} km`;
+      if (state.circle) state.circle.setRadius(val * 1000);
+      document.getElementById('status-bar-text').textContent = `${state.city} • ${state.radiusKm} km • API ONLINE`;
+    }
+
+    function saveAndCloseSetup() { closeSetup(); fetchAllData(); }
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+
+    // Device badge detector
+    function updateDeviceBadge() {
+      const w = window.innerWidth;
+      document.getElementById('device-badge').textContent = w < 640 ? 'TELEFON' : (w < 1024 ? 'TABLICA' : 'DESKTOP');
+    }
+    window.addEventListener('resize', updateDeviceBadge);
+
+    // Timers
+    setInterval(() => { document.getElementById('live-clock').textContent = new Date().toTimeString().slice(0, 8); }, 1000);
+    setInterval(() => { if (document.getElementById('chk-auto').checked) nextItem(); }, 7000);
+    setInterval(fetchAllData, 15000); // Live refresh every 15s
+
+    // Init
+    updateDeviceBadge();
+    setMode('MIX');
+    fetchAllData();
+  </script>
+</body>
+</html>

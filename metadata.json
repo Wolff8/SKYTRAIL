@@ -1,0 +1,6 @@
+{
+  "name": "SKYRAIL LIVE",
+  "description": "Prilagodljiva tabla v živo za sledenje civilnim in vojaškim letalom, mednarodni vesoljski postaji ISS ter vlakom in avtobusom IJPP/SŽ v metričnih enotah.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
